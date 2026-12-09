@@ -1,0 +1,225 @@
+\section{Results}
+
+%------------------------------------------------
+
+\begin{frame}
+	\frametitle{In-domain results (MSLesSeg, $n=22$)}
+
+	\centering
+	\footnotesize
+	\setlength{\tabcolsep}{4pt}
+	\begin{tabular}{@{}lccc@{\hspace{10pt}}ccc@{}}
+		\toprule
+		& \multicolumn{3}{c}{\textbf{Single fold (mean of 5)}} & \multicolumn{3}{c}{\textbf{Ensemble (5 folds)}} \\
+		\cmidrule(r{6pt}){2-4} \cmidrule(l{4pt}){5-7}
+		\textbf{Model} & DSC $\uparrow$ & AVD $\downarrow$ & ASSD $\downarrow$ & DSC $\uparrow$ & AVD $\downarrow$ & ASSD $\downarrow$ \\
+		\midrule
+		Agg.\ no JEPA & 0.323 & 161.9 & 18.31 & 0.558 & 126.4 & 8.69 \\
+		Agg.\ frozen JEPA & 0.629 & 36.4 & 4.40 & 0.641 & 34.4 & 4.57 \\
+		Agg.\ LoRA JEPA & 0.651 & 34.9 & 3.94 & 0.664 & 32.8 & 3.67 \\
+		\midrule
+		FLAIR-only U-Net & 0.648 & 32.6 & 3.80 & 0.666 & 29.6 & 3.31 \\
+		U-Net + frozen JEPA & 0.659 & 32.6 & 3.49 & 0.671 & 30.9 & 3.35 \\
+		U-Net + LoRA JEPA & \textbf{0.668} & \textbf{31.9} & \textbf{3.37} & \textbf{0.680} & \textbf{29.5} & \textbf{3.09} \\
+		\midrule
+		UNETR-JEPA & 0.600 & 36.3 & 4.61 & 0.620 & 34.4 & 4.04 \\
+		UNETR16-JEPA Multi & 0.561 & 41.5 & 4.66 & 0.591 & 39.6 & 4.41 \\
+		UNETR32-JEPA Multi & 0.567 & 43.7 & 4.86 & 0.590 & 41.2 & 4.47 \\
+		\bottomrule
+	\end{tabular}
+
+	\vspace{1mm}
+	\raggedright
+	\footnotesize
+	\begin{itemize}
+		\setlength{\itemsep}{1pt}
+		\item \textbf{All families:} JEPA tokens beat non-JEPA models; LoRA adds a further gain
+		\item \textbf{AVD and ASSD vary more than Dice:} volume and boundary quality.
+		\item \textbf{Aggregator:} JEPA is essential (single fold 0.323 vs.\ 0.629 DSC)
+		\item \textbf{U-Net} leads, best with LoRA JEPA (0.668 / 0.680); \textbf{UNETR-JEPA} is weakest
+	\end{itemize}
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}[plain]
+	\centering
+	{\small\bfseries MSLesSeg: visual comparison (patient P64)}\\[2mm]
+	\includegraphics[width=\textwidth]{mslesseg/zoom_c1_P64.png}\\[-1mm]
+	\includegraphics[width=\textwidth]{mslesseg/zoom_c2_P64.png}\\[-1mm]
+	\includegraphics[width=\textwidth]{mslesseg/zoom_s1_P64.png}\\[-1mm]
+	\includegraphics[width=\textwidth]{mslesseg/zoom_s2_P64.png}
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}
+	\frametitle{Out-of-domain results (MSSEG-2016, $n=37$)}
+
+	\centering
+	\footnotesize
+	\setlength{\tabcolsep}{4pt}
+	\begin{tabular}{@{}lccc@{\hspace{10pt}}ccc@{}}
+		\toprule
+		& \multicolumn{3}{c}{\textbf{Single fold (mean of 5)}} & \multicolumn{3}{c}{\textbf{Ensemble (5 folds)}} \\
+		\cmidrule(r{6pt}){2-4} \cmidrule(l{4pt}){5-7}
+		\textbf{Model} & DSC $\uparrow$ & AVD $\downarrow$ & ASSD $\downarrow$ & DSC $\uparrow$ & AVD $\downarrow$ & ASSD $\downarrow$ \\
+		\midrule
+		Agg.\ no JEPA & 0.344 & 313.1 & 16.75 & 0.559 & 88.6 & 6.16 \\
+		Agg.\ frozen JEPA & 0.558 & 120.1 & 6.06 & 0.568 & 105.8 & 5.62 \\
+		Agg.\ LoRA JEPA & 0.583 & 118.2 & 5.89 & 0.591 & 111.2 & 5.69 \\
+		\midrule
+		FLAIR-only U-Net & \textbf{0.596} & 111.4 & 5.32 & \textbf{0.607} & 105.2 & \textbf{4.94} \\
+		U-Net + frozen JEPA & 0.583 & 104.0 & \textbf{5.30} & 0.589 & 99.1 & 5.10 \\
+		U-Net + LoRA JEPA & 0.592 & 111.4 & 5.53 & 0.601 & 104.1 & 5.08 \\
+		\midrule
+		UNETR-JEPA & 0.546 & 135.5 & 7.20 & 0.566 & 110.9 & 6.41 \\
+		UNETR16-JEPA Multi & 0.526 & \textbf{89.7} & 6.66 & 0.570 & \textbf{65.5} & 5.67 \\
+		UNETR32-JEPA Multi & 0.527 & 94.1 & 6.58 & 0.552 & 76.1 & 6.06 \\
+		\bottomrule
+	\end{tabular}
+
+	\vspace{1mm}
+	\raggedright
+	\footnotesize
+	\begin{itemize}
+		\setlength{\itemsep}{1pt}
+		\item \textbf{FLAIR-only U-Net is best:} frozen JEPA hurts (0.607 $\to$ 0.589), LoRA recovers (0.601)
+		\item \textbf{Aggregator:} the no-JEPA collapse reproduces (0.344): architectural
+		\item \textbf{UNETR} is conservative: lowest AVD, but low lesion detection
+	\end{itemize}
+\end{frame}
+
+%------------------------------------------------
+
+
+\begin{frame}[plain]
+	\centering
+	{\small\bfseries MSSEG: visual comparison (patient P01, C07)}\\[2mm]
+	\includegraphics[width=\textwidth]{msseg/zoom_a1_C07P01.png}\\[-1mm]
+	\includegraphics[width=\textwidth]{msseg/zoom_a2_C07P01.png}\\[-1mm]
+	\includegraphics[width=\textwidth]{msseg/zoom_s1_C07P01.png}\\[-1mm]
+	\includegraphics[width=\textwidth]{msseg/zoom_s2_C07P01.png}
+\end{frame}
+
+%------------------------------------------------
+
+%\begin{frame}
+%	\frametitle{Retained performance across domains}
+%
+%	\centering
+%	\footnotesize
+%	\begin{tabular}{lcccc}
+%		\toprule
+%		Model & MSLesSeg DSC & MSSEG DSC & $\Delta$ & \% Retained \\
+%		\midrule
+%		Agg. no JEPA (1,2)         & 0.557 & 0.559 & $+0.002$ & 100.4\% \\
+%		Agg. frozen JEPA (1,2)     & 0.641 & 0.568 & $-0.073$ & 88.6\% \\
+%		Agg. LoRA JEPA (1,2)       & 0.664 & 0.591 & $-0.073$ & 89.0\% \\
+%		\midrule
+%		FLAIR-only U-Net                     & 0.667 & \textbf{0.607} & $-0.060$ & 91.0\% \\
+%		U-Net + frozen JEPA                  & 0.671 & 0.589 & $-0.082$ & 87.8\% \\
+%		U-Net + LoRA JEPA                    & \textbf{0.680} & 0.601 & $-0.079$ & 88.4\% \\
+%		\midrule
+%		UNETR-JEPA  & 0.620 & 0.566 & $-0.054$ & 91.3\% \\
+%		UNETR16-JEPA Multi & 0.591 & 0.570 & $-0.021$ & 96.4\% \\
+%		UNETR32-JEPA Multi & 0.590 & 0.552 & $-0.038$ & 93.6\% \\
+%		\bottomrule
+%	\end{tabular}
+%
+%	\vspace{3mm}
+%	\raggedright
+%	\small
+%	\begin{itemize}
+%		\item Retention is \alert{anti-correlated} with the in-domain benefit: the U-Net family gains most from JEPA and retains least
+%		\item The no-JEPA aggregator ``retains'' 100\% only because it fails: a floor in performances, not robustness.
+%	\end{itemize}
+%\end{frame}
+
+% ----------------------------------------------------------------------
+\begin{frame}
+	\frametitle{Paired contrasts: in-domain}
+
+	\centering
+	\scriptsize
+	\setlength{\tabcolsep}{2.5pt}
+	\begin{tabular}{@{}lrrrcrrr@{}}
+		\toprule
+		\textbf{Contrast} & $n_+/n_-$ & mean $\Delta$ & median $\Delta$ & 95\% CI & $r_{rb}$ & $p$ & $p_{\text{Holm}}$ \\
+		\midrule
+		Agg.: frozen $-$ no JEPA & 18/2 & \textbf{+0.082} & +0.034 & [+0.037,+0.142] & +0.91 & $<0.001$ & \textbf{0.001} \\
+		U-Net: frozen JEPA $-$ FLAIR & 11/8 & +0.005 & +0.001 & [$-$0.002,+0.011] & +0.36 & 0.210 & 0.210 \\
+		U-Net: LoRA $-$ frozen JEPA & 16/5 & \textbf{+0.009} & +0.014 & [+0.004,+0.014] & +0.74 & 0.003 & \textbf{0.007} \\
+		U-Net: LoRA JEPA $-$ FLAIR & 17/4 & \textbf{+0.014} & +0.015 & [+0.007,+0.020] & +0.79 & 0.002 & \textbf{0.004} \\
+		\midrule
+		Agg. LoRA $-$ Agg. frozen & 15/7 & +0.023 & +0.021 & [+0.007,+0.041] & +0.61 & 0.012 & --- \\
+		Agg. LoRA $-$ U-Net FLAIR & 15/7 & $-$0.002 & +0.012 & [$-$0.021,+0.012] & +0.17 & 0.495 & --- \\
+		Agg. LoRA $-$ U-Net LoRA & 9/13 & $-$0.016 & $-$0.004 & [$-$0.032,$-$0.003] & $-$0.38 & 0.119 & --- \\
+		\bottomrule
+	\end{tabular}
+
+	\vspace{1mm}
+	{\tiny Per-patient ensemble Dice. Primary contrasts (top) are Holm-corrected, significant ones ($p_{\text{Holm}}<0.05$) in bold; secondary contrasts (bottom) are uncorrected.}
+
+	\vspace{2mm}
+	\raggedright
+	\footnotesize
+	\begin{itemize}
+		\setlength{\itemsep}{1pt}
+		\item \textbf{JEPA tokens are essential} for the Aggregator ($+0.082$; 18 patients improve, 2 worsen)
+		\item \textbf{LoRA helps:} $+0.009$ over frozen JEPA, $+0.014$ over FLAIR-only; frozen JEPA alone is not significant ($+0.005$)
+	\end{itemize}
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}
+	\frametitle{Paired contrasts: out-of-domain}
+
+	\centering
+	\scriptsize
+	\setlength{\tabcolsep}{2.5pt}
+	\begin{tabular}{@{}lrrrcrrr@{}}
+		\toprule
+		\textbf{Contrast} & $n_+/n_-$ & mean $\Delta$ & median $\Delta$ & 95\% CI & $r_{rb}$ & $p$ & $p_{\text{Holm}}$ \\
+		\midrule
+		Agg.: frozen $-$ no JEPA & 23/14 & +0.009 & +0.020 & [$-$0.010,+0.027] & +0.30 & 0.106 & 0.113 \\
+		U-Net: frozen JEPA $-$ FLAIR & 5/32 & \textbf{$-$0.018} & $-$0.019 & [$-$0.027,$-$0.009] & $-$0.68 & $<0.001$ & \textbf{0.001} \\
+		U-Net: LoRA $-$ frozen JEPA & 29/8 & \textbf{+0.012} & +0.014 & [+0.006,+0.018] & +0.66 & $<0.001$ & \textbf{0.001} \\
+		U-Net: LoRA JEPA $-$ FLAIR & 14/23 & $-$0.006 & $-$0.006 & [$-$0.013,+0.001] & $-$0.36 & 0.056 & 0.113 \\
+		\midrule
+		Agg. LoRA $-$ Agg. frozen & 27/10 & +0.023 & +0.017 & [+0.011,+0.035] & +0.72 & $<0.001$ & --- \\
+		Agg. LoRA $-$ U-Net FLAIR & 16/20 & $-$0.016 & $-$0.002 & [$-$0.035,$-$0.001] & $-$0.26 & 0.187 & --- \\
+		Agg. LoRA $-$ U-Net LoRA & 20/17 & $-$0.010 & +0.001 & [$-$0.026,+0.002] & $-$0.11 & 0.551 & --- \\
+		\bottomrule
+	\end{tabular}
+
+	\vspace{1mm}
+	{\tiny Per-patient ensemble Dice. Primary contrasts (top) are Holm-corrected, significant ones ($p_{\text{Holm}}<0.05$) in bold; secondary contrasts (bottom) are uncorrected.}
+
+	\vspace{2mm}
+	\raggedright
+	\footnotesize
+	\begin{itemize}
+		\setlength{\itemsep}{1pt}
+		\item \textbf{Frozen JEPA reverses} on the U-Net ($-0.018$): only 5 of 37 patients favour it
+		\item \textbf{LoRA transfers:} $+0.012$ over frozen JEPA, but its gain over FLAIR-only vanishes ($-0.006$, n.s.)
+		\item Interaction with domain: Agg.\ frozen vs.\ no JEPA $p=0.018$, U-Net frozen vs.\ FLAIR $p<0.001$, LoRA vs.\ frozen $p=0.438$, LoRA vs.\ FLAIR $p<0.001$
+	\end{itemize}
+\end{frame}
+
+% ----------------------------------------------------------------------
+
+
+\begin{frame}
+	\frametitle{What the paired analysis says}
+
+	\begin{enumerate}
+		\item A token decoder needs \alert{pretrained tokens}: without them it fails in every domain (P1)
+		\item Frozen NeuroJEPA tokens are a small in-domain gain and a \alert{significant out-of-domain liability} for a decoder that already sees the image (P2)
+		\item \alert{LoRA adaptation} gives better results in-domain, with comparable results out-of-domain compared to the FLAIR-only U-Net
+	\end{enumerate}
+
+\end{frame}
+
+%------------------------------------------------

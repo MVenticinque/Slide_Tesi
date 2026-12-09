@@ -1,0 +1,100 @@
+\section{Introduction}
+
+%------------------------------------------------
+
+\begin{frame}
+	\frametitle{Why MS lesion segmentation?}
+
+	\begin{columns}[T]
+		\column{0.58\textwidth}
+		\begin{itemize}
+			\item Multiple sclerosis (MS): chronic inflammatory and neurodegenerative disease of the central nervous system
+			\item Lesion appearance and evolution drive \alert{diagnosis and monitoring}
+			\item MRI (FLAIR, T1-w, T2-w) is the primary tool; manual delineation is slow and \alert{varies between raters}
+			\item Deep networks are the standard for automatic segmentation \ldots
+			\item \ldots but task-specific models \alert{degrade under domain shift}: scanners, field strength, protocols
+		\end{itemize}
+
+		\column{0.38\textwidth}
+		\begin{block}{Why it is hard}
+			\begin{itemize}
+				\item Lesions are often $<1\%$ of the voxels
+				\item Many small lesions
+				\item Heterogeneous, multi-site data
+			\end{itemize}
+		\end{block}
+	\end{columns}
+\end{frame}
+
+\begin{frame}
+	\frametitle{From pixels to latents: JEPA}
+
+	\begin{itemize}
+		\item Generative models predict in \alert{observation space}: every detail of the output must be reproduced
+		\item A Joint-Embedding Predictive Architecture predicts in \alert{embedding space}, with an encoder $s_e$, a predictor $p$ and a target encoder $s_t$
+	\end{itemize}
+
+	\begin{equation*}
+		\mathcal{L} = d\big(p(s_e(x), a),\; s_t(y)\big)
+	\end{equation*}
+
+	\begin{itemize}
+		\item Collapse is prevented by asymmetry, e.g.\ an EMA target encoder that receives no gradients
+		\item I-JEPA (images) and V-JEPA (video): frozen features remain competitive with light heads
+	\end{itemize}
+
+	\begin{block}{Why it matters for medical imaging}
+		The model can discard unpredictable detail (noise, scanner-specific artifacts) $\Rightarrow$ hypothesis: representations that are more robust to site effects
+	\end{block}
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}
+	\frametitle{NeuroJEPA: a JEPA foundation model for brain MRI}
+
+	\begin{columns}[T]
+		\column{0.48\textwidth}
+		\begin{block}{Architecture}
+			\begin{itemize}
+				\item 3D ViT-B: 12 layers, 12 heads, dim.\ 768
+				\item Mixture-of-Experts in 6 of 12 layers, 3D RoPE
+				\item 122M parameters (86M active)
+				\item One token per $12{\times}12{\times}12$ patch
+			\end{itemize}
+		\end{block}
+
+		\column{0.48\textwidth}
+		\begin{block}{Pretraining}
+			\begin{itemize}
+				\item 1.55M scans (T1-w, T2-w, FLAIR), 282,693 patients, no annotations
+				\item Multiscale masking, MoE sparsity, foreground-aware L1 loss
+			\end{itemize}
+		\end{block}
+	\end{columns}
+
+	\vspace{2mm}
+	\begin{itemize}
+		\item Evaluated on 47 \alert{image-level} tasks; label-efficient and transferable across institutions
+		\item Dense, voxel-level segmentation was explicitly \alert{out of scope}: an open question
+	\end{itemize}
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}
+	\frametitle{Research questions}
+
+	\begin{block}{Goal}
+		Use NeuroJEPA as a frozen (or LoRA-adapted) embedder and train lightweight decoders on top of its tokens to segment MS lesions
+	\end{block}
+
+	\begin{enumerate}
+		\item Can latent tokens support \alert{dense, voxel-level} segmentation?
+		\item Do they stay useful \alert{zero-shot under domain shift}?
+		\item What does \alert{LoRA adaptation} add on top of a frozen encoder?
+		\item Is the behaviour specific to the \alert{JEPA objective}, or to brain-MRI pretraining in general? 
+	\end{enumerate}
+\end{frame}
+
+%------------------------------------------------

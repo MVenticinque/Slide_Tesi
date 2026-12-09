@@ -1,0 +1,380 @@
+\section{Datasets and Models}
+
+%------------------------------------------------
+
+\begin{frame}
+	\frametitle{Datasets: in-domain and out-of-domain}
+
+	\small
+	\begin{tabularx}{\textwidth}{@{}l X X@{}}
+		\toprule
+		& \textbf{MSLesSeg} (in-domain) & \textbf{MSSEG-2016} (out-of-domain) \\
+		\midrule
+		Role & Training (5-fold CV) and test & Zero-shot test only \\
+		Patients & 53 train / 22 test & 37 evaluated \\
+		Scanners & Several clinics, 1.5\,T to 3\,T & 3 hospitals, 4 scanners, 3 vendors \\
+		Ground truth & Single expert-validated mask & Consensus of 7 raters (LOP-STAPLE) \\
+		Space & MNI152, 1\,mm$^3$, skull-stripped & Native; affine-registered (ANTs) to MSLesSeg space \\
+		\bottomrule
+	\end{tabularx}
+
+	\vspace{3mm}
+	\begin{itemize}
+		\item Models are trained on MSLesSeg \alert{only}; MSSEG-2016 measures robustness to domain shift
+		\item Center 03 (GE 3\,T) appears only in the MSSEG test split: an unseen scanner
+	\end{itemize}
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}
+	\frametitle{Pipeline: frozen embedder, trainable decoder}
+
+	\centering
+	\begin{tikzpicture}[node distance=0.5cm]
+		\node[jepa, minimum width=1.7cm] (img) {FLAIR\\$180{\times}216{\times}180$};
+		\node[jepa, right=of img, minimum width=1.9cm] (enc) {NeuroJEPA\\ViT-B\\frozen / LoRA};
+		\node[jepa, right=of enc, minimum width=1.7cm] (tok) {tokens\\$15{\times}18{\times}15$\\$\times\,768$};
+		\node[dec, right=of tok, minimum width=1.6cm] (dec) {Decoder\\(trained)};
+		\node[hd, right=of dec, minimum width=1.2cm] (out) {lesion\\mask};
+		\draw[arr] (img) -- (enc);
+		\draw[arr] (enc) -- (tok);
+		\draw[arr] (tok) -- (dec);
+		\draw[arr] (dec) -- (out);
+		\draw[arr, dashed] (img.south) -- ++(0,-0.7) -| node[lab, pos=0.25, above] {raw image path (differs across families)} (dec.south);
+	\end{tikzpicture}
+
+	\vspace{2mm}
+	\raggedright
+	\begin{itemize}
+		\item Input cropped to $180{\times}216{\times}180$ and z-scored on non-zero voxels
+		\item One token per $12^3$ patch: $4050 \times 768$ per volume
+		\item Only the decoder is trained from scratch
+	\end{itemize}
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}
+	\frametitle{Three decoder families, one question}
+
+	\small
+	\begin{tabularx}{\textwidth}{@{}l X X@{}}
+		\toprule
+		\textbf{Family} & \textbf{How the raw image reaches the decoder} & \textbf{How tokens are used} \\
+		\midrule
+		Aggregator & Shallow FLAIR branch, fused by concatenation & Latent lesion information from last-layer tokens \\
+		U-Net & Full FLAIR encoder--decoder with skips at 3 scales & Concatenated at the bottleneck (optional) \\
+		UNETR-JEPA & Two-layer stem at full resolution & Four depths (blocks 3, 6, 9, 12) as skips \\
+		\bottomrule
+	\end{tabularx}
+
+	\vspace{3mm}
+	Aggregator and U-Net are trained under three conditions:
+	\begin{itemize}
+		\item \textbf{No JEPA}: same architecture, zero tokens
+		\item \textbf{Frozen JEPA}: tokens from the frozen encoder
+		\item \textbf{LoRA JEPA}: low-rank adapters in the encoder, trained jointly with the decoder
+	\end{itemize}
+
+UNETR-JEPA is trained keeping the JEPA encoder frozen.
+
+\end{frame}
+
+% ---------------------------------------
+
+\begin{frame}[plain]
+	\centering
+	\begin{tikzpicture}[
+		cn/.style={blk, minimum width=2.7cm, minimum height=0.42cm, inner sep=2pt},
+		fus/.style={cn, fill=violet!15, draw=violet!70!black},
+		auxn/.style={blk, minimum height=0.55cm, inner sep=2pt, fill=teal!15, draw=teal!60!black},
+		gate/.style={circle, draw=violet!70!black, fill=violet!15, minimum size=0.4cm, inner sep=0pt, font=\scriptsize},
+		zop/.style={cn, minimum width=2.5cm, fill=black!5, draw=black!50},
+		skp2/.style={-{Stealth[length=1.8mm]}, thick, draw=violet!70!black},
+		tl/.style={font=\tiny, text=black!60, anchor=west}
+	]
+		\node[font=\small\bfseries] at (0,0.85) {Aggregator architecture (Full Fusion)};
+
+		% ---- main branch (top to bottom) ----
+		\node[font=\tiny\itshape, text=black!60] at (0,0.4) {from the encoder};
+		\draw[glyph] (-0.15,-0.15) rectangle (0.15,0.15);
+		\node[tl] at (0.3,0) {tokens $\cdot\,768\cdot D{\times}H{\times}W$};
+		\node[dec, cn] (s1) at (0,-0.85) {Stage 1 ($\times3$): $768\to384$};
+		\node[dec, cn] (s2) at (0,-1.75) {Stage 2 ($\times2$): $384\to192$};
+		\node[gate] (g1) at (0,-2.5) {$+$};
+		\node[fus] (f1) at (0,-3.15) {Fusion $3^3$ conv $\to192$};
+		\node[dec, cn] (s3) at (0,-4.0) {Stage 3 ($\times2$): $192\to64$};
+		\node[gate] (g2) at (0,-4.75) {$+$};
+		\node[fus] (f2) at (0,-5.4) {Fusion $3^3$ conv $128\to64$};
+		\node[hd, cn] (hd) at (0,-6.25) {Head $1^3$ conv: $64\to1$};
+		\draw[glyph] (-0.2,-6.85) rectangle (0.2,-7.25);
+		\fill[red!70!black] (-0.08,-6.95) circle (0.7pt); \fill[red!70!black] (0.07,-7.1) circle (0.7pt); \fill[red!70!black] (0.1,-6.97) circle (0.7pt);
+		\node[tl] at (0.35,-7.05) {logits $\cdot\,1\cdot12D{\times}12H{\times}12W$};
+		\draw[arr] (0,-0.17) -- (s1.north);
+		\draw[arr] (s1) -- (s2); \draw[arr] (s2) -- (g1); \draw[arr] (g1) -- (f1);
+		\draw[arr] (f1) -- (s3); \draw[arr] (s3) -- (g2); \draw[arr] (g2) -- (f2);
+		\draw[arr] (f2) -- (hd); \draw[arr] (hd.south) -- (0,-6.83);
+		\node[tl] at (0.15,-1.3) {$384\cdot3D{\times}3H{\times}3W$};
+		\node[tl] at (0.15,-2.12) {$192\cdot6D{\times}6H{\times}6W$};
+		\node[tl] at (0.15,-4.38) {$64\cdot12D{\times}12H{\times}12W$};
+		\node[font=\tiny\bfseries, anchor=east, text=violet!70!black] at (-0.27,-2.5) {F90};
+		\node[font=\tiny\bfseries, anchor=east, text=violet!70!black] at (-0.27,-4.75) {F180};
+
+		% ---- zoom (left) ----
+		\node[zop, fill=orange!20, draw=orange!70!black] (z1) at (-4.4,-0.7) {Conv$_{1^3}$: $C\to C'$};
+		\node[zop] (z2) at (-4.4,-1.4) {GroupNorm(8) + GELU};
+		\node[zop, fill=blue!15, draw=blue!60!black] (z3) at (-4.4,-2.1) {Upsample $\times s$ (trilinear)};
+		\node[zop, fill=teal!15, draw=teal!60!black] (z4) at (-4.4,-2.8) {Conv$_{3^3}$: $C'\to C'$};
+		\node[zop] (z5) at (-4.4,-3.5) {GroupNorm(8) + GELU};
+		\draw[arr] (z1)--(z2); \draw[arr] (z2)--(z3); \draw[arr] (z3)--(z4); \draw[arr] (z4)--(z5);
+		\begin{scope}[on background layer]
+			\node[draw=black!40, dashed, rounded corners=5pt, fill=black!2, fit=(z1)(z5), inner sep=5pt] (zoom) {};
+		\end{scope}
+		\node[font=\scriptsize\bfseries, text=black!70] at (-4.4,0.0) {Inside each stage};
+		\draw[zoomfl] (s2.west) -- (zoom.east |- s2.west);
+
+		% ---- FLAIR branch (right, bottom to top) ----
+		\node[font=\scriptsize\bfseries, text=black!70] at (4.3,0.0) {FLAIR auxiliary branch};
+		\node[font=\tiny\itshape, text=black!60] at (4.3,-0.3) {(runs bottom to top)};
+		\draw[glyph] (3.7,-7.25) rectangle (4.1,-6.85);
+		\node[font=\tiny, text=black!60] at (3.9,-7.55) {raw FLAIR $\cdot\,1\cdot12D{\times}12H{\times}12W$};
+		\node[auxn, minimum width=2.1cm] (b) at (3.9,-5.7) {FLAIR stem (full res)\\$1\to32\to64$};
+		\node[auxn, minimum width=2.0cm] (a) at (4.6,-3.4) {FLAIR encoder\\$3^3$ convs, 2\,mm};
+		\fill[black!75] (3.9,-6.4) circle (1.3pt);
+		\draw[thick, black!75] (3.9,-6.85) -- (3.9,-6.4);
+		\draw[arr] (3.9,-6.4) -- (b.south);
+		\draw[thick, black!75] (3.9,-6.4) -- (5.2,-6.4);
+		\draw[arr] (5.2,-6.4) -- (5.2,-3.68);
+		\draw[skp2] (4.6,-3.12) |- (0.2,-2.5);
+		\draw[skp2] (3.9,-5.42) |- (0.2,-4.75);
+		\node[tl] at (2.0,-2.37) {image features, 2\,mm};
+		\node[tl] at (2.0,-4.62) {image features, full res};
+	\end{tikzpicture}
+\end{frame}
+
+% ---------------------------------------
+
+\begin{frame}[plain]
+	\centering
+	\begin{tikzpicture}[
+		en/.style={enc, minimum width=2.8cm, minimum height=0.55cm, inner sep=2pt},
+		de/.style={dec, minimum width=3.0cm, minimum height=0.55cm, inner sep=2pt},
+		gate/.style={circle, draw=violet!70!black, fill=violet!15, minimum size=0.5cm, inner sep=0pt, font=\scriptsize\bfseries},
+		tg/.style={glyph, minimum height=0.22cm, inner sep=0pt},
+		tl/.style={font=\tiny, text=black!60, anchor=west},
+		optfl/.style={-{Stealth[length=1.8mm]}, dashed, thick, draw=black!55},
+		hdr/.style={font=\scriptsize\bfseries, text=black!70}
+	]
+		\node[font=\small\bfseries] at (3.2,1.25) {U-Net aggregator architecture};
+		\node[hdr] at (0,0.6) {Encoder (FLAIR only)};
+		\node[hdr] at (6.4,0.6) {Decoder};
+
+		% ---- encoder ----
+		\node[tg, minimum width=0.3cm] (in) at (0,0) {};
+		\node[tl] at (0.3,0) {FLAIR $\cdot\,1\cdot12D{\times}12H{\times}12W$};
+		\node[en] (stem) at (0,-0.8) {Stem\\two $3^3$ convs, $1\to32\to32$};
+		\node[en] (e1) at (0,-1.85) {Enc 1 ($\downarrow2$)\\$32\to96$};
+		\node[en] (e2) at (0,-2.9) {Enc 2 ($\downarrow2$)\\$96\to192$};
+		\node[en] (e3) at (0,-3.95) {Enc 3 ($\downarrow3$)\\$192\to384$};
+		\node[tg, minimum width=0.7cm] (gb) at (0,-4.85) {};
+		\node[tg, minimum width=0.3cm] (g0) at (0,-1.33) {};
+		\node[tg, minimum width=0.4cm] (g1) at (0,-2.38) {};
+		\node[tg, minimum width=0.5cm] (g2) at (0,-3.43) {};
+		\draw[arr] (in.south) -- (stem.north);
+		\draw[arr] (stem.south) -- (g0.north); \draw[arr] (g0.south) -- (e1.north);
+		\draw[arr] (e1.south) -- (g1.north); \draw[arr] (g1.south) -- (e2.north);
+		\draw[arr] (e2.south) -- (g2.north); \draw[arr] (g2.south) -- (e3.north);
+		\draw[arr] (e3.south) -- (gb.north);
+		\node[tl] at (0.45,-1.33) {$32\cdot12D{\times}12H{\times}12W$};
+		\node[tl] at (0.45,-2.38) {$96\cdot6D{\times}6H{\times}6W$};
+		\node[tl] at (0.45,-3.43) {$192\cdot3D{\times}3H{\times}3W$};
+		\node[tl, anchor=east] at (-0.5,-4.85) {$384\cdot D{\times}H{\times}W$};
+
+		% ---- optional tokens ----
+		\node[gate] (cat) at (3.2,-4.85) {C};
+		\draw[arr] (gb.east) -- (cat.west);
+		\node[tg, minimum width=0.3cm] (tok) at (3.2,-5.9) {};
+		\node[tl] at (3.5,-5.9) {tokens $\cdot\,768\cdot D{\times}H{\times}W$};
+		\node[font=\tiny\itshape, text=black!60] at (3.2,-6.35) {from NeuroJEPA};
+		\draw[optfl] (tok.north) -- (cat.south);
+		\node[tl, anchor=east] at (3.05,-5.4) {only if \texttt{use\_tokens}};
+
+		% ---- decoder ----
+		\node[de] (d1) at (6.4,-3.95) {Dec 1 ($\uparrow3$)\\$384\,(+768)\to192$};
+		\node[de] (d2) at (6.4,-2.9) {Dec 2 ($\uparrow2$)\\$192\to96$};
+		\node[de] (d3) at (6.4,-1.85) {Dec 3 ($\uparrow2$)\\$96\to32$};
+		\node[hd, minimum width=3.0cm, minimum height=0.55cm, inner sep=2pt] (hd) at (6.4,-0.8) {Head\\$1^3$ conv, $32\to1$};
+		\node[tg, minimum width=0.5cm] (h2) at (6.4,-3.43) {};
+		\node[tg, minimum width=0.4cm] (h1) at (6.4,-2.38) {};
+		\node[tg, minimum width=0.3cm] (h0) at (6.4,-1.33) {};
+		\draw[glyph] (6.2,0.2) rectangle (6.6,-0.2);
+		\fill[red!70!black] (6.28,0.1) circle (0.7pt); \fill[red!70!black] (6.42,0.0) circle (0.7pt); \fill[red!70!black] (6.5,0.12) circle (0.7pt);
+		\node[tl] at (6.8,0) {logits $\cdot\,1\cdot12D{\times}12H{\times}12W$};
+		\draw[arr] (cat.east) -| (d1.south);
+		\draw[arr] (d1.north) -- (h2.south); \draw[arr] (h2.north) -- (d2.south);
+		\draw[arr] (d2.north) -- (h1.south); \draw[arr] (h1.north) -- (d3.south);
+		\draw[arr] (d3.north) -- (h0.south); \draw[arr] (h0.north) -- (hd.south);
+		\draw[arr] (hd.north) -- (6.4,-0.22);
+		\node[tl] at (6.75,-3.43) {$192\cdot3D{\times}3H{\times}3W$};
+		\node[tl] at (6.75,-2.38) {$96\cdot6D{\times}6H{\times}6W$};
+		\node[tl] at (6.75,-1.33) {$32\cdot12D{\times}12H{\times}12W$};
+
+		% ---- skips ----
+		\draw[skip] (e3.east) -- (d1.west); \node[tl, anchor=south] at (3.2,-3.95) {skip $\cdot$ 192 ch};
+		\draw[skip] (e2.east) -- (d2.west); \node[tl, anchor=south] at (3.2,-2.9) {skip $\cdot$ 96 ch};
+		\draw[skip] (e1.east) -- (d3.west); \node[tl, anchor=south] at (3.2,-1.85) {skip $\cdot$ 32 ch};
+	\end{tikzpicture}
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}[plain]
+	\centering
+	\begin{tikzpicture}[
+		nd/.style={blk, minimum height=0.4cm, inner sep=2pt, font=\tiny},
+		jep/.style={nd, minimum width=1.9cm, fill=gray!15, draw=gray!70},
+		skb/.style={nd, minimum width=2.2cm, minimum height=0.55cm, fill=cyan!12, draw=cyan!55!black},
+		ups/.style={nd, minimum width=2.2cm, fill=blue!15, draw=blue!60!black},
+		lcv/.style={nd, minimum width=2.2cm, fill=teal!15, draw=teal!60!black},
+		hdb/.style={nd, minimum width=1.9cm, fill=red!10, draw=red!70!black},
+		gate/.style={circle, draw=violet!70!black, fill=violet!15, minimum size=0.4cm, inner sep=0pt, font=\scriptsize\bfseries},
+		tg/.style={glyph, minimum height=0.3cm, minimum width=0.3cm, inner sep=0pt},
+		tl/.style={font=\tiny, text=black!60, anchor=west}
+	]
+		\node[font=\small\bfseries] at (4.7,0.85) {UNETR-JEPA architecture};
+
+		% ---- frozen NeuroJEPA encoder ----
+		\node[tg] (inp) at (0,0) {};
+		\node[tl, anchor=south] at (0,0.2) {input $1\cdot D{\times}H{\times}W$};
+		\node[jep] (pe) at (0,-0.75) {Patch embedding $12^3$};
+		\node[jep] (b3) at (0,-1.5) {Blocks 1--3};
+		\node[jep] (b6) at (0,-3.3) {Blocks 4--6};
+		\node[jep] (b9) at (0,-5.1) {Blocks 7--9};
+		\node[jep] (b12) at (0,-6.9) {Blocks 10--12};
+		\draw[arr] (inp.south) -- (pe.north); \draw[arr] (pe) -- (b3);
+		\draw[arr] (b3) -- (b6); \draw[arr] (b6) -- (b9); \draw[arr] (b9) -- (b12);
+		\begin{scope}[on background layer]
+			\node[draw=gray!70, dashed, rounded corners=5pt, fill=gray!5, fit=(pe)(b3)(b12), inner sep=5pt] {};
+		\end{scope}
+		\node[font=\tiny\bfseries, text=black!70] at (0,-7.45) {NeuroJEPA encoder (frozen)};
+
+		% ---- stem and skip branches ----
+		\node[lcv] (stem) at (3.2,0) {Stem: two Conv $3^3$, $1\to16\to16$};
+		\draw[arr] (inp.east) -- (stem.west);
+		\node[skb] (s3) at (3.2,-1.5) {Skip branch ($3\times$)\\$768\to64\to32\to16$};
+		\node[skb] (s6) at (3.2,-3.3) {Skip branch ($2\times$)\\$768\to64\to64$};
+		\node[skb] (s9) at (3.2,-5.1) {Skip branch ($1\times$)\\$768\to128$};
+		\node[ups] (d1) at (3.2,-6.9) {Deconv ($\times2$): $768\to128$};
+		\draw[arr] (b3.east) -- node[above, font=\tiny] {$z_3$} (s3.west);
+		\draw[arr] (b6.east) -- node[above, font=\tiny] {$z_6$} (s6.west);
+		\draw[arr] (b9.east) -- node[above, font=\tiny] {$z_9$} (s9.west);
+		\draw[arr] (b12.east) -- node[above, font=\tiny] {$z_{12}$} (d1.west);
+
+		% ---- decoder (bottom to top) ----
+		\node[gate] (c9) at (6.4,-5.1) {C};
+		\node[lcv] (k9) at (6.4,-4.45) {Conv $3^3$ ($\times2$): $256\to128$};
+		\node[ups] (d2) at (6.4,-3.85) {Deconv ($\times2$): $128\to64$};
+		\node[gate] (c6) at (6.4,-3.3) {C};
+		\node[lcv] (k6) at (6.4,-2.65) {Conv $3^3$ ($\times2$): $128\to64$};
+		\node[ups] (d3) at (6.4,-2.05) {Deconv ($\times3$): $64\to16$};
+		\node[gate] (cf) at (6.4,-1.5) {C};
+		\draw[arr] (d1.east) -| (c9.south);
+		\draw[arr] (c9) -- (k9); \draw[arr] (k9) -- (d2); \draw[arr] (d2) -- (c6);
+		\draw[arr] (c6) -- (k6); \draw[arr] (k6) -- (d3); \draw[arr] (d3) -- (cf);
+		\draw[skip] (s9.east) -- (c9.west);
+		\draw[skip] (s6.east) -- (c6.west);
+		\draw[skip] (s3.east) -- (cf.west);
+		\draw[skip] (stem.east) -| (cf.north);
+
+		% ---- final stage ----
+		\node[lcv, minimum width=1.9cm] (kf) at (9.3,-1.5) {Conv $3^3$ ($\times2$): $48\to16$};
+		\node[hdb] (hd) at (9.3,-0.7) {Head $1^3$ conv $+\,b$: $16\to1$};
+		\draw[arr] (cf.east) -- (kf.west); \draw[arr] (kf) -- (hd);
+		\node[tg] (lg) at (9.3,0) {};
+		\fill[red!70!black] (9.22,0.06) circle (0.7pt); \fill[red!70!black] (9.34,-0.02) circle (0.7pt); \fill[red!70!black] (9.38,0.08) circle (0.7pt);
+		\draw[arr] (hd.north) -- (lg.south);
+		\node[tl, anchor=south] at (9.3,0.2) {logits $1\cdot D{\times}H{\times}W$};
+
+		% ---- labels ----
+		\node[tl] at (6.7,-5.1) {256 ch};
+		\node[tl] at (6.7,-3.3) {128 ch};
+		\node[tl, anchor=south] at (7.9,-1.45) {48 ch};
+		\node[tl] at (7.6,-4.15) {$128\cdot D/6{\times}H/6{\times}W/6$};
+		\node[tl] at (7.6,-2.35) {$64\cdot D/3{\times}H/3{\times}W/3$};
+		\node[tl, anchor=north] at (9.3,-1.75) {$16\cdot D{\times}H{\times}W$};
+		\node[font=\tiny, text=black!60] at (4.7,-7.85) {$z_i$: $768\cdot D/12{\times}H/12{\times}W/12$ \quad Skip branch = Deconv + Conv $3^3$ \quad C = concatenation \quad violet = skip connection};
+	\end{tikzpicture}
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}
+	\frametitle{Training protocol}
+
+	\begin{columns}[T]
+		\column{0.48\textwidth}
+		\begin{block}{Data and sampling}
+			\small
+			\begin{itemize}
+				\item 5-fold CV at \alert{patient level} (53 patients)
+				\item Windows of $96{\times}108{\times}96$ voxels, lesion-centred with $p=0.2$
+				\item No data augmentation
+			\end{itemize}
+		\end{block}
+
+
+		\column{0.48\textwidth}
+		\begin{block}{Optimization}
+			\small
+			\begin{itemize}
+				\item DiceFocal loss ($\lambda_{\text{dice}}=1$, $\lambda_{\text{focal}}=0.2$)
+				\item AdamW, lr $10^{-4}$, ReduceLROnPlateau
+				\item Early stopping (10), $\leq$100 epochs
+				\item Checkpoint: best held-out Dice
+			\end{itemize}
+		\end{block}
+
+	\end{columns}
+	\begin{block}{LoRA}
+		\small
+		\begin{itemize}
+			\item Rank $r=8$ on attention projections ($\approx$0.44\% of the encoder)
+			\item Identity init.; head warm-started
+		\end{itemize}
+	\end{block}
+
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}
+	\frametitle{Evaluation protocol and statistics}
+
+	\begin{columns}[T]
+		\column{0.48\textwidth}
+		\begin{block}{Evaluation}
+			\small
+			\begin{itemize}
+				\item \alert{Single model}: mean of the 5 fold models
+				\item \alert{Ensemble}: average the 5 probability maps, threshold 0.5
+				\item Per patient, full volume, no post-processing
+				\item Voxel: DSC, TPR, PPV
+				\item Lesion-wise: LTPR, LFPR
+				\item Volume: AVD; boundary: ASSD
+			\end{itemize}
+		\end{block}
+
+		\column{0.48\textwidth}
+		\begin{block}{Paired statistics (ensemble Dice)}
+			\small
+			\begin{itemize}
+				\item Wilcoxon signed-rank on per-patient $\Delta$, bootstrap 95\% CI, rank-biserial effect size
+				\item Holm correction on primary contrasts
+				\item Cross-domain interaction: Mann--Whitney U on $\Delta$
+			\end{itemize}
+		\end{block}
+	\end{columns}
+\end{frame}
+
+%------------------------------------------------

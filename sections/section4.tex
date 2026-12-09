@@ -1,0 +1,107 @@
+\section{BrainIAC Control and Conclusions}
+
+%------------------------------------------------
+
+\begin{frame}
+	\frametitle{Control: is the effect specific to JEPA?}
+
+	\begin{columns}[T]
+		\column{0.56\textwidth}
+		\begin{itemize}
+			\item Replace NeuroJEPA with \alert{BrainIAC}: contrastive (SimCLR) pretraining on 32,015 brain MRIs
+			\item Same U-Net decoder, LoRA placement, loss and schedule
+			\item Its $6{\times}6{\times}6$ feature grid is resized (trilinear) to the $15{\times}18{\times}15$ bottleneck
+		\end{itemize}
+
+		\column{0.40\textwidth}
+		\begin{block}{Paired contrasts}
+			\footnotesize
+			B1: frozen BrainIAC $-$ FLAIR\\
+			B2: LoRA $-$ frozen BrainIAC\\
+			B3: LoRA BrainIAC $-$ FLAIR\\
+			B4: frozen BrainIAC $-$ frozen JEPA\\
+			B5: LoRA BrainIAC $-$ LoRA JEPA
+		\end{block}
+	\end{columns}
+
+	\vspace{2mm}
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}
+	\frametitle{BrainIAC control: ensemble Dice (U-Net aggregator)}
+
+	\centering
+	\begin{tikzpicture}
+		\begin{axis}[
+			width=0.95\linewidth, height=5.4cm,
+			symbolic x coords={FLAIR-only,JEPA frozen,JEPA LoRA,BrainIAC frozen,BrainIAC LoRA},
+			xtick=data, enlarge x limits=0.12,
+			x tick label style={font=\scriptsize},
+			ymin=0.58, ymax=0.70, ylabel={Ensemble DSC}, ylabel style={font=\scriptsize},
+			yticklabel style={font=\scriptsize}, ymajorgrids,
+			legend style={font=\scriptsize, at={(0.5,1.02)}, anchor=south, legend columns=2},
+			nodes near coords, point meta=y, every node near coord/.append style={font=\tiny},
+			/pgf/number format/.cd, fixed, precision=3, zerofill
+		]
+			\addplot[only marks, mark=*, mark size=2.8pt, blue!70!black] coordinates {
+				(FLAIR-only,0.6659) (JEPA frozen,0.6708) (JEPA LoRA,0.6800) (BrainIAC frozen,0.6674) (BrainIAC LoRA,0.6726)};
+			\addplot[only marks, mark=square*, mark size=2.8pt, red!70!black] coordinates {
+				(FLAIR-only,0.6069) (JEPA frozen,0.5890) (JEPA LoRA,0.6013) (BrainIAC frozen,0.6130) (BrainIAC LoRA,0.6242)};
+			\legend{MSLesSeg (in-domain), MSSEG-2016 (out-of-domain)}
+		\end{axis}
+	\end{tikzpicture}
+
+	\vspace{1mm}
+	\small
+	In-domain the backbones are close; out-of-domain \alert{BrainIAC is on top and JEPA below FLAIR-only}.
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}
+	\frametitle{BrainIAC control: paired contrasts}
+
+	\centering
+	\small
+	\begin{tabularx}{\textwidth}{@{}l X c c@{}}
+		\toprule
+		& \textbf{Contrast} & \textbf{In-domain} $\Delta$ ($p_{\text{Holm}}$) & \textbf{Out-of-domain} $\Delta$ ($p_{\text{Holm}}$) \\
+		\midrule
+		B1 & Frozen BrainIAC $-$ FLAIR & +0.002 (1.000) & +0.006 (0.298) \\
+		B2 & LoRA $-$ frozen BrainIAC & +0.005 (1.000) & \textbf{+0.011} (0.019) \\
+		B3 & LoRA BrainIAC $-$ FLAIR & +0.007 (0.189) & \textbf{+0.018} (0.016) \\
+		B4 & Frozen BrainIAC $-$ frozen JEPA & $-$0.003 (1.000) & \textbf{+0.024} (0.004) \\
+		B5 & LoRA BrainIAC $-$ LoRA JEPA & $-$0.007 (1.000) & \textbf{+0.023} (0.005) \\
+		\bottomrule
+	\end{tabularx}
+
+	\vspace{3mm}
+	\raggedright
+	\small
+	\begin{itemize}
+		\item In-domain the two backbones are \alert{indistinguishable} (B4, B5)
+		\item Out-of-domain the frozen backbones diverge: JEPA hurts, BrainIAC is neutral (B1) $\Rightarrow$ the fragility is \alert{specific to the JEPA representation}
+		\item The BrainIAC advantage is concentrated on scanners C01 and C07, not uniform
+	\end{itemize}
+\end{frame}
+
+%------------------------------------------------
+
+\begin{frame}
+	\frametitle{Main findings}
+
+	\begin{enumerate}
+		\item \textbf{Dense segmentation from latent tokens is feasible}: for a token-only decoder, pretrained tokens are indispensable (0.323 $\to$ 0.629 DSC, single fold)
+		\item \textbf{Frozen JEPA tokens do not transfer under shift}: small in-domain gain, significant loss out-of-domain on the U-Net ($-0.018$ vs.\ FLAIR-only)
+		\item \textbf{LoRA is the domain-robust component}: $+0.005$ to $+0.012$ DSC on both backbones and both cohorts, with $\approx$0.44\% of the parameters
+		\item \textbf{The fragility is JEPA-specific}: frozen BrainIAC is neutral out-of-domain and gives the best result under shift (U-Net + LoRA BrainIAC, 0.6242)
+	\end{enumerate}
+
+	\begin{block}{Take-home}
+		In our setting, latent prediction alone did \alert{not} improve generalization under domain shift. The benefit of a foundation model depends on the \alert{information path} of the decoder, the \alert{pretraining objective} and the \alert{adaptation budget}
+	\end{block}
+\end{frame}
+
+%------------------------------------------------
