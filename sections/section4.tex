@@ -93,7 +93,7 @@
 	\frametitle{Main findings}
 
 	\begin{enumerate}
-		\item \textbf{Dense segmentation from latent tokens is feasible}: for a token-only decoder, pretrained tokens are indispensable (0.323 $\to$ 0.629 DSC, single fold)
+		\item \textbf{Dense segmentation from latent tokens is feasible}: for a token-only aggregator, pretrained tokens are indispensable (0.323 $\to$ 0.629 DSC, single fold)
 		\item \textbf{Frozen JEPA tokens do not transfer under shift}: small in-domain gain, significant loss out-of-domain on the U-Net ($-0.018$ vs.\ FLAIR-only)
 		\item \textbf{LoRA is the domain-robust component}: $+0.005$ to $+0.012$ DSC on both backbones and both cohorts, with $\approx$0.44\% of the parameters
 		\item \textbf{The fragility is JEPA-specific}: frozen BrainIAC is neutral out-of-domain and gives the best result under shift (U-Net + LoRA BrainIAC, 0.6242)
